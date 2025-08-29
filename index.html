@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>앱 다운로드</title>
+<meta name="description" content="기기에 맞게 앱 스토어로 자동 이동합니다." />
+<style>
+:root { --bg:#0f172a; --card:#111827; --text:#e5e7eb; --muted:#94a3b8; }
+html,body{height:100%}
+body{margin:0; background:radial-gradient(1000px 600px at 100% -10%, #1f2937, #0b1022), var(--bg); color:var(--text); font-family:system-ui,-apple-system,Segoe UI,Roboto,Apple SD Gothic Neo,\"Noto Sans KR\",sans-serif; display:flex; align-items:center; justify-content:center}
+.card{width:min(680px,92vw); padding:28px 24px; border-radius:20px; background:linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02)); box-shadow:0 10px 30px rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.06)}
+h1{font-size:clamp(20px,3.2vw,30px); margin:0 0 6px}
+p{margin:4px 0 16px; color:var(--muted)}
+.buttons{display:flex; gap:12px; flex-wrap:wrap}
+.btn{flex:1 0 220px; display:flex; align-items:center; justify-content:center; gap:10px; padding:14px 16px; background:#111827; border:1px solid rgba(255,255,255,.08); border-radius:14px; color:var(--text); text-decoration:none; font-weight:600; transition:.2s transform, .2s opacity, .2s background}
+.btn:hover{transform:translateY(-1px)}
+.hint{margin-top:14px; font-size:14px; color:var(--muted)}
+.small{font-size:12px}
+.spacer{height:10px}
+code{background:rgba(255,255,255,.06); padding:2px 6px; border-radius:8px}
+</style>
+<script>
+// ====== 설정 (여기에 본인 스토어 URL을 넣으세요) ======
+// 예시: iOS: https://apps.apple.com/kr/app/id1234567890
+// Android: https://play.google.com/store/apps/details?id=com.example.app
+const IOS_APP_STORE_URL = "https://apps.apple.com/kr/app/id6747692236";
+const ANDROID_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.assagolf.mobile.park";
+
+
+// (선택) 앱 실행용 딥링크/유니버설 링크가 있다면 입력하세요. 비워두면 무시됩니다.
+const IOS_APP_DEEPLINK = ""; // 예: yourapp://home 또는 https://your.domain/ulink
+const ANDROID_APP_DEEPLINK = ""; // 예: yourapp://home 또는 intent://... 형태
+
+
+// ====== 플랫폼 감지 ======
+function isAndroid(ua){ return /Android/i.test(ua); }
+function isIOS(ua){
+// iPhone/iPad/iPod 정식 UA
+if (/iPhone|iPad|iPod/i.test(ua)) return true;
+// iPadOS가 데스크톱 UA를 흉내내는 경우: Mac 같은 UA + 터치 가능
+const isAppleDesktopUA = /Macintosh;.*Mac OS X/.test(ua);
+const hasTouch = navigator.maxTouchPoints && navigator.maxTouchPoints > 1;
+return isAppleDesktopUA && hasTouch;
+}
+
+
+function tryOpenDeepLink(url, fallbackUrl){
+if (!url){
+// 딥링크가 없으면 바로 스토어로
+location.replace(fallbackUrl);
+return;
+}
+const t = Date.now();
+// iOS Safari/Android Chrome 공통 전략: hidden iframe 또는 location.href 시도 후 타임아웃 fallback
+const timer = setTimeout(() => {
+// 일정 시간 내 포커스 이동/앱 전환이 없었다면 스토어로
+if (Date.now() - t < 2200) {
+location.replace(fallbackUrl);
+}
+}, 1600);
+// 시도
+window.location.href = url;
+// 일부 브라우저는 페이지 visibilitychange 이벤트로 판단 가능하지만, 단순 타임아웃 전략 사용
+window.addEventListener('visibilitychange', () => {
+if (document.hidden) clearTimeout(timer);
+}, { once: true });
+}
+
+
+function redirectByPlatform(){
+const ua = navigator.userAgent || navigator.vendor || window.opera || "";
+const params = new URLSearchParams(location.search);
+// ?force=ios 또는 ?force=android로 강제 테스트 가능
+const force = (params.get('force')||"").toLowerCase();
+const goIOS = force === 'ios' || isIOS(ua);
+const goAOS = force === 'android' || isAndroid(ua);
+
+
+if (goIOS && IOS_APP_STORE_URL){
+// iOS: 딥링크 우선, 실패 시 App Store
+tryOpenDeepLink(IOS_APP_DEEPLINK, IOS_APP_STORE_URL);
+return true;
+}
+if (goAOS && ANDROID_PLAY_STORE_URL){
+// Android: 딥링크 우선, 실패 시 Play Store
+tryOpenDeepLink(ANDROID_APP_DEEPLINK, ANDROID_PLAY_STORE_URL);
+return true;
+}
+return false; // 데스크톱 등은 false
+}
+
+
+document.addEventListener('DOMContentLoaded', () => {
+const didRedirect = redirectByPlatform();
+if (!didRedirect){
+// 데스크톱(또는 감지 불가) 환경: 버튼 노출
+document.getElementById('app').style.display = 'block';
+}
+});
+</script>
+</head>
+<body>
+<main class="card" id="app" style="display:none">
+<h1>앱 다운로드</h1>
